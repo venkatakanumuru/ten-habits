@@ -11,7 +11,6 @@ jobs:
     name: Build, screenshot, package
     runs-on: macos-26
     env:
-      APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
       REVYL_API_KEY: ${{ secrets.REVYL_API_KEY }}
     steps:
       - name: Checkout
@@ -46,7 +45,7 @@ jobs:
         run: pod install --project-directory=ios
 
       # Release (not Debug) so the JS bundle is embedded in the .app —
-      # a Debug build needs Metro running and would not work on Appetize.
+      # a Debug build needs Metro running and would not work in cloud preview.
       - name: Build for iOS Simulator
         run: |
           xcodebuild \
@@ -58,7 +57,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Package .app (Appetize-ready zip)
+      - name: Package .app (preview-ready zip)
         run: |
           APP_PATH="build/Build/Products/Release-iphonesimulator/TenHabits.app"
           test -d "$APP_PATH"
@@ -89,28 +88,6 @@ jobs:
         with:
           name: ten-habits-app-zip
           path: TenHabits.app.zip
-
-      # Runs only when the APPETIZE_API_TOKEN repo secret is set.
-      # The token is never printed.
-      - name: Upload to Appetize (live browser preview)
-        if: env.APPETIZE_API_TOKEN != ''
-        run: |
-          RESPONSE=$(curl -sS -u "$APPETIZE_API_TOKEN:" \
-            -F "file=@TenHabits.app.zip" \
-            -F "platform=ios" \
-            https://api.appetize.io/v1/apps)
-          PUBLIC_KEY=$(printf '%s' "$RESPONSE" | python3 -c "import sys, json; print(json.load(sys.stdin).get('publicKey', ''))")
-          if [ -z "$PUBLIC_KEY" ]; then
-            echo "Appetize upload failed; response did not contain a publicKey."
-            exit 1
-          fi
-          echo "Appetize publicKey: $PUBLIC_KEY"
-          {
-            echo "## Appetize live preview"
-            echo ""
-            echo "- publicKey: \`$PUBLIC_KEY\`"
-            echo "- Run it in your browser: https://appetize.io/app/$PUBLIC_KEY"
-          } >> "$GITHUB_STEP_SUMMARY"
 
       # Runs only when the REVYL_API_KEY repo secret is set.
       # Preview link requires Revyl sign-in (org member). Key never printed.

@@ -13,6 +13,7 @@
     "pods": "pod install --project-directory=ios"
   },
   "dependencies": {
+    "@notifee/react-native": "9.1.8",
     "@react-native-async-storage/async-storage": "^3.2.1",
     "react": "19.3.0",
     "react-native": "0.89.1"
@@ -40,5 +41,5 @@
   "engines": {
     "node": ">= 22.11.0"
   },
-  "description": "Ten Habits \u2014 daily 10-habit tracker (React Native, iOS-first)"
+  "description": "Ten Habits — daily 10-habit tracker (React Native, iOS-first)"
 }

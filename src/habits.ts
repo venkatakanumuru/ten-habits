@@ -94,3 +94,25 @@ export function weekKeys(today: string): string[] {
 export function weeklyCount(history: History, habitId: string, today: string): number {
   return weekKeys(today).filter(key => isDone(history, key, habitId)).length;
 }
+
+/** Calendar month grid: weeks of dateKeys, Monday-start, null = blank. */
+export function monthGrid(year: number, month: number): (string | null)[][] {
+  const first = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const lead = (first.getDay() + 6) % 7;
+  const cells: (string | null)[] = [
+    ...Array.from({length: lead}, () => null),
+    ...Array.from({length: daysInMonth}, (_, i) => dateKey(new Date(year, month, i + 1))),
+  ];
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+
+/** Next alarm Date for HH:MM local, today if future else tomorrow. */
+export function nextAlarm(hour: number, minute: number, now: Date): Date {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute, 0, 0);
+  if (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1);
+  return d;
+}

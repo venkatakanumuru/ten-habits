@@ -96,3 +96,18 @@ test('weekKeys is Monday-start; weeklyCount tallies train sessions', () => {
   };
   expect(weeklyCount(h, 'train', '2026-12-19')).toBe(3);
 });
+
+import {monthGrid, nextAlarm} from '../src/habits';
+
+describe('calendar + alarm', () => {
+  it('monthGrid Dec 2026 Monday-start', () => {
+    const g = monthGrid(2026, 11);
+    expect(g[0]).toEqual([null, '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+    expect(g.flat().filter(Boolean)).toHaveLength(31);
+  });
+  it('nextAlarm rolls to tomorrow when past', () => {
+    const now = new Date(2026, 11, 19, 23, 0);
+    expect(nextAlarm(6, 0, now).getDate()).toBe(20);
+    expect(nextAlarm(23, 30, now).getDate()).toBe(19);
+  });
+});
