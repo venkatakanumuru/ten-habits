@@ -12,6 +12,7 @@ jobs:
     runs-on: macos-26
     env:
       APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
+      REVYL_API_KEY: ${{ secrets.REVYL_API_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -110,3 +111,84 @@ jobs:
             echo "- publicKey: \`$PUBLIC_KEY\`"
             echo "- Run it in your browser: https://appetize.io/app/$PUBLIC_KEY"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Runs only when the REVYL_API_KEY repo secret is set.
+      # Preview link requires Revyl sign-in (org member). Key never printed.
+      - name: Upload to Revyl (live simulator preview)
+        if: env.REVYL_API_KEY != ''
+        run: |
+          curl -fsSL https://revyl.com/install.sh | sh
+          export PATH="$HOME/.revyl/bin:$PATH"
+          revyl --version || revyl version || true
+          # Create-or-reuse the Ten Habits iOS app
+          APP_ID=""
+          if revyl app list --json > /tmp/revyl-apps.json 2>/tmp/revyl-apps.err; then
+            APP_ID=$(python3 - <<'PY'
+          import json
+          try:
+              data=json.load(open('/tmp/revyl-apps.json'))
+          except Exception:
+              print(''); raise SystemExit
+          items=data if isinstance(data,list) else data.get('apps') or data.get('data') or []
+          for a in items:
+              if isinstance(a,dict) and a.get('name')=='Ten Habits':
+                  print(a.get('id') or a.get('appId') or a.get('app_id') or ''); break
+          PY
+          )
+          fi
+          if [ -z "$APP_ID" ]; then
+            revyl app create --name "Ten Habits" --platform ios --json > /tmp/revyl-app.json 2>/tmp/revyl-app.err || revyl app create --name "Ten Habits" --platform ios > /tmp/revyl-app.json
+            cat /tmp/revyl-app.json
+            APP_ID=$(python3 - <<'PY'
+          import json,re
+          text=open('/tmp/revyl-app.json').read()
+          try:
+              d=json.loads(text)
+              def find(o):
+                  if isinstance(o,dict):
+                      for k in ('id','appId','app_id'):
+                          if o.get(k): return str(o[k])
+                      for v in o.values():
+                          r=find(v)
+                          if r: return r
+                  if isinstance(o,list):
+                      for v in o:
+                          r=find(v)
+                          if r: return r
+                  return ''
+              print(find(d))
+          except Exception:
+              m=re.search(r'\b[0-9a-fA-F-]{36}\b',text)
+              print(m.group(0) if m else '')
+          PY
+          )
+          fi
+          echo "Revyl app ID: $APP_ID"
+          test -n "$APP_ID"
+          revyl build upload --file ./TenHabits.app.zip --app "$APP_ID" --preview --json > /tmp/revyl-upload.json
+          cat /tmp/revyl-upload.json
+          PREVIEW_URL=$(python3 - <<'PY'
+          import json
+          d=json.load(open('/tmp/revyl-upload.json'))
+          def find(o):
+              if isinstance(o,dict):
+                  for k in ('preview_url','previewUrl','url'):
+                      if o.get(k): return str(o[k])
+                  for v in o.values():
+                      r=find(v)
+                      if r: return r
+              if isinstance(o,list):
+                  for v in o:
+                      r=find(v)
+                      if r: return r
+              return ''
+          print(find(d))
+          PY
+          )
+          {
+            echo "## Revyl live preview"
+            echo ""
+            echo "- app ID: \`$APP_ID\`"
+            echo "- Run it (Revyl sign-in): $PREVIEW_URL"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Revyl preview: $PREVIEW_URL"
