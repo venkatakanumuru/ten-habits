@@ -9,12 +9,22 @@ on:
 jobs:
   ios:
     name: Build, screenshot, package
-    runs-on: macos-15
+    runs-on: macos-26
     env:
       APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # AsyncStorage v3 / RN 0.89 Swift libs need the newest Xcode
+      # (undefined _swift_coroFrameAlloc on Xcode 16.4).
+      - name: Select latest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          LATEST=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Selecting $LATEST"
+          sudo xcode-select -s "$LATEST/Contents/Developer"
+          xcodebuild -version
 
       - name: Set up Node
         uses: actions/setup-node@v4
